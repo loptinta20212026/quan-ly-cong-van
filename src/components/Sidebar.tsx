@@ -8,7 +8,9 @@ import {
   FileSpreadsheet,
   FileText,
   FolderKanban,
+  KeyRound,
   Lock,
+  LogOut,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -40,6 +42,8 @@ interface SidebarProps {
   canImport: boolean;
   canManageUsers: boolean;
   onOpenAccountSwitcher: () => void;
+  onOpenChangePassword: () => void;
+  onLogout: () => void;
   onExportCSV: () => void;
   onExportJSON: () => void;
   onImportJSON: () => void;
@@ -57,6 +61,8 @@ export function Sidebar({
   canImport,
   canManageUsers,
   onOpenAccountSwitcher,
+  onOpenChangePassword,
+  onLogout,
   onExportCSV,
   onExportJSON,
   onImportJSON,
@@ -149,29 +155,49 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Current User Card + Switch Role Button */}
+      {/* Current User Card + Account Actions */}
       <div className="px-3 pt-3.5 pb-1">
         <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <RoleBadge role={currentUser.role} />
-              <p className="mt-1.5 truncate text-sm font-bold text-slate-900">
-                {currentUser.fullName}
-              </p>
-              <p className="truncate text-[11px] text-slate-500">
-                {currentUser.title}
-              </p>
-            </div>
+          <div className="min-w-0">
+            <RoleBadge role={currentUser.role} />
+            <p className="mt-1.5 truncate text-sm font-bold text-slate-900">
+              {currentUser.fullName}
+            </p>
+            <p className="truncate text-[11px] text-slate-500">
+              {currentUser.title} • <code>{currentUser.username}</code>
+            </p>
+          </div>
+          <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+            <button
+              onClick={() => {
+                onOpenChangePassword();
+                onCloseMobile();
+              }}
+              className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-indigo-300 hover:text-indigo-700 transition-colors"
+            >
+              <KeyRound className="h-3 w-3" />
+              Đổi MK
+            </button>
+            <button
+              onClick={() => {
+                onOpenAccountSwitcher();
+                onCloseMobile();
+              }}
+              className="flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50/50 transition-colors"
+            >
+              <RefreshCw className="h-3 w-3" />
+              Đổi TK
+            </button>
           </div>
           <button
             onClick={() => {
-              onOpenAccountSwitcher();
+              onLogout();
               onCloseMobile();
             }}
-            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50/50 transition-colors"
+            className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-200/80 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 transition-colors"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Đổi vai trò / Đăng nhập
+            <LogOut className="h-3 w-3" />
+            Đăng xuất
           </button>
         </div>
       </div>
@@ -247,7 +273,7 @@ export function Sidebar({
           title={
             canManageUsers
               ? 'Quản lý tài khoản và ma trận phân quyền'
-              : 'Chỉ Hiệu trưởng (hoặc vai trò được cấp quyền) mới được truy cập'
+              : 'Chỉ Quản trị viên hoặc Hiệu trưởng có quyền truy cập'
           }
           className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm font-medium transition-all ${
             !canManageUsers

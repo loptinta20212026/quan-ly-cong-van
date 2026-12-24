@@ -1,4 +1,4 @@
-export type UserRole = 'principal' | 'vice_principal' | 'clerk';
+export type UserRole = 'admin' | 'principal' | 'vice_principal' | 'clerk';
 
 export type PermissionKey =
   | 'create'
@@ -19,7 +19,7 @@ export interface UserAccount {
   password: string;
   fullName: string;
   role: UserRole;
-  title: string; // e.g. "Hiệu trưởng", "Hiệu phó chuyên môn", "Văn thư lưu trữ"
+  title: string;
   department: string;
   active: boolean;
   createdAt: string;

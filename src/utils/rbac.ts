@@ -6,18 +6,21 @@ import {
 } from '../types/auth';
 
 export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Quản trị viên',
   principal: 'Hiệu trưởng',
   vice_principal: 'Hiệu phó',
   clerk: 'Văn thư',
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
+  admin:
+    'Quản trị hệ thống: toàn quyền quản lý tài khoản, đặt lại mật khẩu, cấu hình phân quyền và sao lưu dữ liệu.',
   principal:
-    'Quản trị cao nhất: toàn quyền phê duyệt, bút phê chỉ đạo, quản lý tài khoản và cấu hình phân quyền.',
+    'Lãnh đạo nhà trường: phê duyệt, bút phê chỉ đạo, phân công xử lý, theo dõi tiến độ và quản trị sổ công văn.',
   vice_principal:
-    'Ban Giám hiệu: phê duyệt/bút phê công văn, phân công xử lý, theo dõi tiến độ và xuất báo cáo.',
+    'Ban Giám hiệu: phê duyệt/bút phê công văn, phân công xử lý, cập nhật tiến độ và xuất báo cáo.',
   clerk:
-    'Văn thư trường học: tiếp nhận, vào sổ công văn đến/đi, cập nhật trạng thái xử lý và lưu trữ.',
+    'Cán bộ Văn thư: tiếp nhận, vào sổ công văn đến/đi, cập nhật trạng thái xử lý và lưu trữ hồ sơ.',
 };
 
 export interface PermissionMeta {
@@ -76,6 +79,17 @@ export const PERMISSION_DEFINITIONS: PermissionMeta[] = [
 
 export function createDefaultRolePermissions(): RolePermissionsMap {
   return {
+    admin: {
+      create: true,
+      edit: true,
+      delete: true,
+      approve: true,
+      assign: true,
+      complete: true,
+      export: true,
+      import: true,
+      manage_users: true,
+    },
     principal: {
       create: true,
       edit: true,
@@ -116,10 +130,21 @@ export function createDefaultUsers(): UserAccount[] {
   const now = new Date().toISOString();
   return [
     {
+      id: 'user-admin',
+      username: 'quantri',
+      password: 'Admin@2026',
+      fullName: 'Quản trị Hệ thống',
+      role: 'admin',
+      title: 'Quản trị viên',
+      department: 'Ban Quản trị Hệ thống',
+      active: true,
+      createdAt: now,
+    },
+    {
       id: 'user-principal',
-      username: 'hieutruong',
-      password: '123',
-      fullName: 'TS. Nguyễn Văn Hùng',
+      username: 'phuongle',
+      password: 'HT@Le2026',
+      fullName: 'Phạm Thị Phương Lê',
       role: 'principal',
       title: 'Hiệu trưởng',
       department: 'Ban Giám hiệu',
@@ -128,33 +153,22 @@ export function createDefaultUsers(): UserAccount[] {
     },
     {
       id: 'user-vp-1',
-      username: 'hieupho1',
-      password: '123',
-      fullName: 'ThS. Trần Thị Minh Châu',
+      username: 'minhhao',
+      password: 'HP@Hao2026',
+      fullName: 'Nguyễn Minh Hào',
       role: 'vice_principal',
-      title: 'Hiệu phó Chuyên môn',
-      department: 'Ban Giám hiệu',
-      active: true,
-      createdAt: now,
-    },
-    {
-      id: 'user-vp-2',
-      username: 'hieupho2',
-      password: '123',
-      fullName: 'ThS. Lê Quang Vinh',
-      role: 'vice_principal',
-      title: 'Hiệu phó Cơ sở vật chất',
+      title: 'Hiệu phó',
       department: 'Ban Giám hiệu',
       active: true,
       createdAt: now,
     },
     {
       id: 'user-clerk-1',
-      username: 'vanthu',
-      password: '123',
-      fullName: 'Nguyễn Thị Mai Lan',
+      username: 'dangthile',
+      password: 'VT@Le2026',
+      fullName: 'Đặng Thị Lê',
       role: 'clerk',
-      title: 'Cán bộ Văn thư',
+      title: 'Văn thư',
       department: 'Văn phòng Nhà trường',
       active: true,
       createdAt: now,
@@ -168,6 +182,6 @@ export function hasPermission(
   key: PermissionKey
 ): boolean {
   if (!user || !user.active) return false;
-  if (user.role === 'principal') return true;
+  if (user.role === 'admin') return true;
   return Boolean(permissions[user.role]?.[key]);
 }

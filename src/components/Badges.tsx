@@ -8,6 +8,7 @@ import {
   Crown,
   Flame,
   Minus,
+  ShieldAlert,
   ShieldCheck,
   Stamp,
   UserCheck,
@@ -24,6 +25,14 @@ import { PRIORITY_LABELS, STATUS_LABELS } from '../utils/dateUtils';
 import { ROLE_LABELS } from '../utils/rbac';
 
 export function RoleBadge({ role }: { role: UserRole }) {
+  if (role === 'admin') {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-0.5 text-[11px] font-bold text-rose-900 ring-1 ring-inset ring-rose-600/25">
+        <ShieldAlert className="h-3 w-3 text-rose-600" />
+        {ROLE_LABELS[role]}
+      </span>
+    );
+  }
   if (role === 'principal') {
     return (
       <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-900 ring-1 ring-inset ring-amber-600/25">

@@ -57,12 +57,14 @@ import { DispatchModal } from './components/DispatchModal';
 import { DispatchDetailDrawer } from './components/DispatchDetailDrawer';
 import { AccountSwitcherModal } from './components/AccountSwitcherModal';
 import { AdminPermissionsView } from './components/AdminPermissionsView';
+import { LoginScreen } from './components/LoginScreen';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 
-const DISPATCH_STORAGE_KEY = 'so_cong_van_dispatches_v2';
-const USERS_STORAGE_KEY = 'so_cong_van_users_v1';
-const CURRENT_USER_STORAGE_KEY = 'so_cong_van_current_user_v1';
-const PERMISSIONS_STORAGE_KEY = 'so_cong_van_role_permissions_v1';
-const AUDIT_LOGS_STORAGE_KEY = 'so_cong_van_audit_logs_v1';
+const DISPATCH_STORAGE_KEY = 'so_cong_van_dispatches_v3';
+const USERS_STORAGE_KEY = 'so_cong_van_users_v2';
+const SESSION_USER_STORAGE_KEY = 'so_cong_van_session_user_v2';
+const PERMISSIONS_STORAGE_KEY = 'so_cong_van_role_permissions_v2';
+const AUDIT_LOGS_STORAGE_KEY = 'so_cong_van_audit_logs_v2';
 
 interface ToastState {
   message: string;
@@ -82,7 +84,7 @@ function loadInitialDispatches(): Dispatch[] {
       }
     }
   } catch {
-    // Fallback to sample data
+    // Fallback
   }
   return createSampleDispatches();
 }
@@ -107,7 +109,13 @@ function loadInitialPermissions(): RolePermissionsMap {
     const raw = localStorage.getItem(PERMISSIONS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && parsed.principal && parsed.vice_principal && parsed.clerk) {
+      if (
+        parsed &&
+        parsed.admin &&
+        parsed.principal &&
+        parsed.vice_principal &&
+        parsed.clerk
+      ) {
         return parsed;
       }
     }
@@ -131,11 +139,12 @@ function loadInitialAuditLogs(): AuditLogEntry[] {
     {
       id: 'log-init-1',
       timestamp: new Date().toISOString(),
-      actorId: 'user-principal',
-      actorName: 'TS. Nguyễn Văn Hùng',
-      actorRole: 'principal',
-      action: 'khởi tạo cấu hình phân quyền mặc định cho',
-      target: 'Hiệu trưởng, Hiệu phó & Văn thư',
+      actorId: 'user-admin',
+      actorName: 'Quản trị Hệ thống',
+      actorRole: 'admin',
+      action: 'khởi tạo 4 tài khoản và phân quyền cho',
+      target:
+        'Quản trị viên, Hiệu trưởng Phạm Thị Phương Lê, Hiệu phó Nguyễn Minh Hào, Văn thư Đặng Thị Lê',
     },
   ];
 }
@@ -143,11 +152,11 @@ function loadInitialAuditLogs(): AuditLogEntry[] {
 export default function App() {
   const [dispatches, setDispatches] = useState<Dispatch[]>(loadInitialDispatches);
   const [users, setUsers] = useState<UserAccount[]>(loadInitialUsers);
-  const [currentUserId, setCurrentUserId] = useState<string>(() => {
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(CURRENT_USER_STORAGE_KEY) || 'user-principal';
+      return localStorage.getItem(SESSION_USER_STORAGE_KEY);
     } catch {
-      return 'user-principal';
+      return null;
     }
   });
   const [rolePermissions, setRolePermissions] = useState<RolePermissionsMap>(
@@ -167,6 +176,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [accountSwitcherOpen, setAccountSwitcherOpen] = useState(false);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [editingDispatch, setEditingDispatch] = useState<Dispatch | null>(null);
   const [viewingDispatchId, setViewingDispatchId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -177,9 +187,8 @@ export default function App() {
   const todayISO = getTodayISO();
 
   const currentUser = useMemo(() => {
-    const found = users.find((u) => u.id === currentUserId && u.active);
-    if (found) return found;
-    return users.find((u) => u.active) || users[0];
+    if (!currentUserId) return null;
+    return users.find((u) => u.id === currentUserId && u.active) || null;
   }, [users, currentUserId]);
 
   // Derived permissions for the active user
@@ -198,7 +207,6 @@ export default function App() {
     [currentUser, rolePermissions]
   );
 
-  // If user loses admin permission or switches to non-admin while on admin tab, return to 'all'
   useEffect(() => {
     if (activeTab === 'admin' && !perms.manageUsers) {
       setActiveTab('all');
@@ -224,11 +232,15 @@ export default function App() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(CURRENT_USER_STORAGE_KEY, currentUser.id);
+      if (currentUser) {
+        localStorage.setItem(SESSION_USER_STORAGE_KEY, currentUser.id);
+      } else {
+        localStorage.removeItem(SESSION_USER_STORAGE_KEY);
+      }
     } catch {
       // Ignore
     }
-  }, [currentUser.id]);
+  }, [currentUser]);
 
   useEffect(() => {
     try {
@@ -249,13 +261,19 @@ export default function App() {
     }
   }, [auditLogs]);
 
-  const appendAuditLog = (action: string, target: string) => {
+  const appendAuditLog = (
+    action: string,
+    target: string,
+    actorOverride?: UserAccount
+  ) => {
+    const actor = actorOverride || currentUser;
+    if (!actor) return;
     const entry: AuditLogEntry = {
       id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp: new Date().toISOString(),
-      actorId: currentUser.id,
-      actorName: currentUser.fullName,
-      actorRole: currentUser.role,
+      actorId: actor.id,
+      actorName: actor.fullName,
+      actorRole: actor.role,
       action,
       target,
     };
@@ -291,7 +309,11 @@ export default function App() {
         pendingApproval++;
       }
 
-      if (d.assignedUserId === currentUser.id && d.status !== 'completed') {
+      if (
+        currentUser &&
+        d.assignedUserId === currentUser.id &&
+        d.status !== 'completed'
+      ) {
         myTasks++;
       }
 
@@ -316,7 +338,7 @@ export default function App() {
       dueCombined: overdue + dueToday + dueSoon,
       overdueOrToday: overdue + dueToday,
     };
-  }, [dispatches, todayISO, currentUser.id]);
+  }, [dispatches, todayISO, currentUser]);
 
   // Suggest next register numbers based on highest existing sequence number
   const { suggestedIncomingReg, suggestedOutgoingReg } = useMemo(() => {
@@ -345,7 +367,6 @@ export default function App() {
     const list = dispatches.filter((d) => {
       const dl = getDeadlineInfo(d, todayISO);
 
-      // Tab filter
       if (activeTab === 'incoming' && d.type !== 'incoming') return false;
       if (activeTab === 'outgoing' && d.type !== 'outgoing') return false;
       if (activeTab === 'completed' && d.status !== 'completed') return false;
@@ -357,7 +378,7 @@ export default function App() {
       }
       if (
         activeTab === 'my_tasks' &&
-        d.assignedUserId !== currentUser.id
+        (!currentUser || d.assignedUserId !== currentUser.id)
       ) {
         return false;
       }
@@ -370,17 +391,14 @@ export default function App() {
         return false;
       }
 
-      // Extra deadline dropdown filter
       if (deadlineFilter !== 'all' && dl.state !== deadlineFilter) {
         return false;
       }
 
-      // Priority filter
       if (priorityFilter !== 'all' && d.priority !== priorityFilter) {
         return false;
       }
 
-      // Search query
       if (q) {
         const haystack = [
           d.documentNumber,
@@ -399,7 +417,6 @@ export default function App() {
       return true;
     });
 
-    // Sort
     return [...list].sort((a, b) => {
       if (sortBy === 'deadline_asc') {
         const wa = getDeadlineUrgencyWeight(a, todayISO);
@@ -420,13 +437,28 @@ export default function App() {
     searchQuery,
     sortBy,
     todayISO,
-    currentUser.id,
+    currentUser,
   ]);
 
   const viewingDispatch = useMemo(
     () => dispatches.find((d) => d.id === viewingDispatchId) ?? null,
     [dispatches, viewingDispatchId]
   );
+
+  // If not logged in, render LoginScreen
+  if (!currentUser) {
+    return (
+      <LoginScreen
+        users={users}
+        onLoginSuccess={(user) => {
+          setCurrentUserId(user.id);
+          setActiveTab('all');
+          appendAuditLog('đã đăng nhập hệ thống', user.username, user);
+          showToast(`Xin chào ${user.fullName} (${ROLE_LABELS[user.role]})`);
+        }}
+      />
+    );
+  }
 
   // Handlers
   const handleSelectTab = (tab: ActiveTab) => {
@@ -436,9 +468,29 @@ export default function App() {
 
   const handleSelectUser = (user: UserAccount) => {
     setCurrentUserId(user.id);
+    setActiveTab('all');
+    appendAuditLog('đã chuyển đăng nhập sang tài khoản', user.username, user);
     showToast(
-      `Đã chuyển sang tài khoản ${user.fullName} (${ROLE_LABELS[user.role]})`
+      `Đã đăng nhập tài khoản ${user.fullName} (${ROLE_LABELS[user.role]})`
     );
+  };
+
+  const handleLogout = () => {
+    appendAuditLog('đã đăng xuất khỏi hệ thống', currentUser.username);
+    setCurrentUserId(null);
+    setViewingDispatchId(null);
+    setModalOpen(false);
+    setActiveTab('all');
+  };
+
+  const handleChangeOwnPassword = (newPassword: string) => {
+    setUsers((prev) =>
+      prev.map((u) =>
+        u.id === currentUser.id ? { ...u, password: newPassword } : u
+      )
+    );
+    appendAuditLog('đã tự đổi mật khẩu tài khoản', currentUser.username);
+    showToast('Đổi mật khẩu cá nhân thành công!');
   };
 
   const handleSaveDispatch = (
@@ -571,7 +623,7 @@ export default function App() {
     assignedUserId?: string
   ) => {
     if (!perms.approve) {
-      showToast('Chỉ Hiệu trưởng hoặc Hiệu phó được cấp quyền mới có thể phê duyệt.');
+      showToast('Chỉ Quản trị viên, Hiệu trưởng hoặc Hiệu phó được cấp quyền mới có thể phê duyệt.');
       return;
     }
     const assignedUser = assignedUserId
@@ -671,7 +723,7 @@ export default function App() {
   };
 
   const handleTogglePermission = (role: UserRole, key: PermissionKey) => {
-    if (!perms.manageUsers || role === 'principal') return;
+    if (!perms.manageUsers || role === 'admin') return;
     const nextVal = !rolePermissions[role][key];
     setRolePermissions((prev) => ({
       ...prev,
@@ -694,7 +746,7 @@ export default function App() {
     if (!perms.manageUsers) return;
     setRolePermissions(createDefaultRolePermissions());
     appendAuditLog('đã khôi phục ma trận phân quyền mặc định cho', 'tất cả vai trò');
-    showToast('Đã khôi phục phân quyền mặc định cho Hiệu phó & Văn thư.');
+    showToast('Đã khôi phục phân quyền mặc định.');
   };
 
   const handleImportJSONFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -791,6 +843,8 @@ export default function App() {
         canImport={perms.import}
         canManageUsers={perms.manageUsers}
         onOpenAccountSwitcher={() => setAccountSwitcherOpen(true)}
+        onOpenChangePassword={() => setChangePasswordOpen(true)}
+        onLogout={handleLogout}
         onExportCSV={() => {
           if (!perms.export) return;
           exportDispatchesToCSV(filteredDispatches);
@@ -841,14 +895,14 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2.5">
-              {/* Quick role switcher pill in top bar */}
+              {/* Current user pill in top bar */}
               <button
                 onClick={() => setAccountSwitcherOpen(true)}
                 className="hidden sm:inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 text-xs font-semibold text-slate-700 hover:border-indigo-300 hover:bg-white transition-colors"
-                title="Đổi vai trò Hiệu trưởng / Hiệu phó / Văn thư"
+                title="Đăng nhập tài khoản khác"
               >
                 <RoleBadge role={currentUser.role} />
-                <span className="max-w-[140px] truncate">
+                <span className="max-w-[160px] truncate">
                   {currentUser.fullName}
                 </span>
                 <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
@@ -1105,7 +1159,10 @@ export default function App() {
                     công văn
                   </span>
                   <span className="hidden sm:inline">
-                    Quyền hiện tại: <strong className="text-slate-700">{ROLE_LABELS[currentUser.role]}</strong>
+                    Quyền hiện tại:{' '}
+                    <strong className="text-slate-700">
+                      {ROLE_LABELS[currentUser.role]}
+                    </strong>
                     {perms.approve
                       ? ' • Nhấn vào công văn để phê duyệt & bút phê chỉ đạo'
                       : ' • Nhấn vào công văn để xem bút phê lãnh đạo & cập nhật tiến độ'}
@@ -1194,6 +1251,14 @@ export default function App() {
         currentUser={currentUser}
         onClose={() => setAccountSwitcherOpen(false)}
         onSelectUser={handleSelectUser}
+      />
+
+      {/* Change Password Modal */}
+      <ChangePasswordModal
+        open={changePasswordOpen}
+        currentUser={currentUser}
+        onClose={() => setChangePasswordOpen(false)}
+        onChangePassword={handleChangeOwnPassword}
       />
 
       {/* Toast Notification with Undo */}
